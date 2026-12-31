@@ -8,12 +8,12 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="สวัสดีปีใหม่ 2027 • ของขวัญพิเศษจาก Dekpiano" />
   <meta property="og:description" content="แตะเพื่อเปิดกล่องของขวัญปีใหม่ รับคำทำนายมงคลประจำปี 2570 และชมพลุ 3D จาก Dekpiano" />
-  <meta property="og:image" content="https://dekpiano.github.io/newyear2027/og-preview.jpg" />
+  <meta property="og:image" content="https://USERNAME.github.io/REPO/og-preview.jpg" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:image" content="https://dekpiano.github.io/newyear2027/og-preview.jpg" />
+  <meta name="twitter:image" content="https://USERNAME.github.io/REPO/og-preview.jpg" />
   <meta name="twitter:title" content="สวัสดีปีใหม่ 2027 • จาก Dekpiano" />
   <meta name="twitter:description" content="เปิดกล่องของขวัญปีใหม่ 2027 พร้อมคำทำนายมงคลและพลุ 3D" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1805,6 +1805,88 @@
         } catch (e) {}
       }
 
+      /* ---------------- Warm Synthesized Piano (Dekpiano Signature) ---------------- */
+      let pianoLoopTimer = null;
+      let pianoStep = 0;
+      const pianoSeq = [
+        // Gentle warm New Year major progression arpeggio (Hz)
+        { f: [261.63, 329.63, 392.00], d: 1.8 }, // C4 E4 G4
+        { f: [493.88], d: 1.1 },                 // B4
+        { f: [523.25], d: 1.6 },                 // C5
+        { f: [220.00, 261.63, 329.63], d: 1.8 }, // Am
+        { f: [392.00], d: 1.0 },                 // G4
+        { f: [440.00], d: 1.5 },                 // A4
+        { f: [174.61, 220.00, 261.63], d: 1.8 }, // F
+        { f: [392.00], d: 1.1 },                 // G4
+        { f: [329.63], d: 1.4 },                 // E4
+        { f: [196.00, 246.94, 293.66], d: 1.8 }, // G
+        { f: [392.00], d: 1.2 },                 // G4
+        { f: [523.25], d: 2.1 }                  // C5 resolution
+      ];
+
+      function playPianoNote(freq, dur = 1.6, vol = 0.032) {
+        if (!soundEnabled || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc1 = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const filter = audioCtx.createBiquadFilter();
+          const gain = audioCtx.createGain();
+
+          osc1.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.type = 'sine';
+          osc2.frequency.setValueAtTime(freq * 2, now); // gentle piano harmonic
+
+          const osc2Gain = audioCtx.createGain();
+          osc2Gain.gain.setValueAtTime(0.22, now);
+
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(Math.min(2600, freq * 5.2), now);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.4), now + dur);
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+          osc1.connect(filter);
+          osc2.connect(osc2Gain);
+          osc2Gain.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + dur + 0.05);
+          osc2.stop(now + dur + 0.05);
+        } catch (e) {}
+      }
+
+      function startPianoAmbience() {
+        stopPianoAmbience();
+        if (!soundEnabled) return;
+        const tick = () => {
+          if (!soundEnabled) {
+            stopPianoAmbience();
+            return;
+          }
+          const step = pianoSeq[pianoStep % pianoSeq.length];
+          step.f.forEach((hz, idx) => {
+            setTimeout(() => playPianoNote(hz, step.d + 0.65, idx === 0 ? 0.030 : 0.020), idx * 95);
+          });
+          pianoStep += 1;
+          pianoLoopTimer = setTimeout(tick, step.f.length > 1 ? 1150 : 720);
+        };
+        tick();
+      }
+
+      function stopPianoAmbience() {
+        if (pianoLoopTimer) {
+          clearTimeout(pianoLoopTimer);
+          pianoLoopTimer = null;
+        }
+      }
+
       /* ---------------- 3D-Projected Fireworks & Starfield ---------------- */
       const palettes = [
         ['#fff8dc', '#f5d061', '#d4af37', '#b8860b'], // Royal Gold
@@ -1819,6 +1901,8 @@
       const particles = [];
       const confetti = [];
       const shockwaves = [];
+      const lanterns = [];
+      const goldDust = [];
 
       function resizeCanvas() {
         width = window.innerWidth;
@@ -1830,6 +1914,36 @@
         canvas.style.height = height + 'px';
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         initStars();
+        initAmbientMagic();
+      }
+
+      function initAmbientMagic() {
+        lanterns.length = 0;
+        const lanternCount = width < 640 ? 9 : 14;
+        for (let i = 0; i < lanternCount; i++) {
+          lanterns.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            scale: 0.48 + Math.random() * 0.62,
+            speed: 0.16 + Math.random() * 0.24,
+            swayAmp: 0.22 + Math.random() * 0.35,
+            swayPhase: Math.random() * Math.PI * 2,
+            alpha: 0.28 + Math.random() * 0.34
+          });
+        }
+        goldDust.length = 0;
+        const dustCount = width < 640 ? 28 : 48;
+        for (let i = 0; i < dustCount; i++) {
+          goldDust.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: 0.8 + Math.random() * 1.9,
+            vx: (Math.random() - 0.5) * 0.26,
+            vy: -(0.18 + Math.random() * 0.38),
+            phase: Math.random() * Math.PI * 2,
+            alpha: 0.22 + Math.random() * 0.48
+          });
+        }
       }
 
       function initStars() {
@@ -2127,6 +2241,67 @@
           ctx.fillStyle = s.gold
             ? `rgba(255, 232, 163, ${tw * 0.65})`
             : `rgba(255, 255, 255, ${tw * 0.45})`;
+          ctx.fill();
+        }
+
+        /* Floating Golden Sky Lanterns */
+        for (let i = 0; i < lanterns.length; i++) {
+          const l = lanterns[i];
+          l.y -= l.speed;
+          l.x += Math.sin(now * 0.0008 + l.swayPhase) * l.swayAmp;
+          if (l.y < -40) {
+            l.y = height + 36;
+            l.x = Math.random() * width;
+          }
+          const lx = l.x;
+          const ly = l.y;
+          const w = 10 * l.scale;
+          const h = 14 * l.scale;
+          const pulse = 0.85 + 0.15 * Math.sin(now * 0.004 + l.swayPhase);
+
+          ctx.save();
+          ctx.translate(lx, ly);
+          /* Outer warm glow */
+          const g = ctx.createRadialGradient(0, 0, 1, 0, 0, 26 * l.scale);
+          g.addColorStop(0, `rgba(255, 224, 140, ${l.alpha * 0.52 * pulse})`);
+          g.addColorStop(1, 'rgba(255, 190, 80, 0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(0, 0, 26 * l.scale, 0, Math.PI * 2);
+          ctx.fill();
+
+          /* Lantern body */
+          ctx.globalAlpha = l.alpha * pulse;
+          const bg = ctx.createLinearGradient(0, -h / 2, 0, h / 2);
+          bg.addColorStop(0, '#fff4c2');
+          bg.addColorStop(0.55, '#f5c050');
+          bg.addColorStop(1, '#c87d1a');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.moveTo(-w * 0.42, -h / 2);
+          ctx.lineTo(w * 0.42, -h / 2);
+          ctx.lineTo(w * 0.34, h / 2);
+          ctx.lineTo(-w * 0.34, h / 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        /* Drifting Gold Dust / Embers */
+        for (let i = 0; i < goldDust.length; i++) {
+          const d = goldDust[i];
+          d.x += d.vx + Math.sin(now * 0.001 + d.phase) * 0.14;
+          d.y += d.vy;
+          if (d.y < -12) {
+            d.y = height + 10;
+            d.x = Math.random() * width;
+          }
+          if (d.x < -10) d.x = width + 8;
+          if (d.x > width + 10) d.x = -8;
+          const tw = 0.45 + 0.55 * Math.sin(now * 0.005 + d.phase);
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 228, 150, ${d.alpha * tw})`;
           ctx.fill();
         }
 
@@ -2543,7 +2718,7 @@
         soundEnabled = withSound;
         updateSoundUI();
         btnGiftBox.classList.add('is-opening');
-        if (withSound) playChimeSound();
+        if (withSound) { playChimeSound(); startPianoAmbience(); }
         setTimeout(() => {
           openingCurtain.classList.add('hidden');
           mainStage.classList.add('is-hidden-for-welcome');
@@ -2568,11 +2743,51 @@
 
       btnGiftBox.addEventListener('click', () => openGiftAndEnter(true));
 
+      const cubeScene = document.querySelector('.cube-scene');
+      if (cubeScene) {
+        let targetRotX = -20;
+        let targetRotY = -30;
+        let curRotX = -20;
+        let curRotY = -30;
+        let userInteracting = false;
+
+        openingCurtain.addEventListener('pointermove', (e) => {
+          if (giftOpened) return;
+          userInteracting = true;
+          const nx = (e.clientX / width) - 0.5;
+          const ny = (e.clientY / height) - 0.5;
+          targetRotY = nx * 92;
+          targetRotX = -18 - ny * 54;
+        });
+
+        openingCurtain.addEventListener('pointerleave', () => {
+          userInteracting = false;
+        });
+
+        function updateCubeParallax() {
+          if (giftOpened || openingCurtain.classList.contains('hidden')) return;
+          if (userInteracting) {
+            cubeScene.style.animation = 'none';
+            curRotX += (targetRotX - curRotX) * 0.085;
+            curRotY += (targetRotY - curRotY) * 0.085;
+            cubeScene.style.transform = `rotateX(${curRotX.toFixed(2)}deg) rotateY(${curRotY.toFixed(2)}deg) translateY(4px)`;
+          }
+          requestAnimationFrame(updateCubeParallax);
+        }
+        requestAnimationFrame(updateCubeParallax);
+      }
+
       btnSoundTop.addEventListener('click', () => {
         initAudio();
         soundEnabled = !soundEnabled;
         updateSoundUI();
-        showToast(soundEnabled ? 'เปิดเสียงพลุแล้ว' : 'ปิดเสียงพลุแล้ว');
+        if (soundEnabled) {
+          startPianoAmbience();
+          showToast('เปิดเสียงพลุ & เปียโนแล้ว');
+        } else {
+          stopPianoAmbience();
+          showToast('ปิดเสียงแล้ว');
+        }
       });
 
       btnToggleCelebration.addEventListener('click', () => {
